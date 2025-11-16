@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Management System</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            background: #f4f4f4;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        h2 {
+            text-align: center;
+            color: #333;
+        }
+        .form-section {
+            margin-bottom: 30px;
+        }
+        input[type="text"],
+        input[type="number"] {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        button {
+            padding: 10px 20px;
+            margin-right: 10px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .message {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+        }
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            padding: 12px;
+            border-bottom: 1px solid #ddd;
+            text-align: left;
+        }
+        .actions button {
+            margin: 2px;
+            font-size: 0.9em;
+        }
+        .edit-form {
+            display: none;
+            margin-top: 20px;
+        }
+        .loading {
+            color: #888;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Product Management System</h2>
+        
+        <!-- Add Product Form -->
+        <div class="form-section">
+            <h3>Add New Product</h3>
+            <form id="addForm">
+                <input type="text" id="addName" placeholder="Product Name" required>
+                <input type="text" id="addDescription" placeholder="Description" required>
+                <input type="number" id="addPrice" placeholder="Price" step="0.01" required>
+                <input type="number" id="addQuantity" placeholder="Quantity" required>
+                <button type="submit">Add Product</button>
+            </form>
+        </div>
+
+        <!-- Edit Product Form -->
+        <div class="form-section edit-form" id="editForm">
+            <h3>Edit Product</h3>
+            <input type="hidden" id="editId">
+            <input type="text" id="editName" placeholder="Product Name" required>
+            <input type="text" id="editDescription" placeholder="Description" required>
+            <input type="number" id="editPrice" placeholder="Price" step="0.01" required>
+            <input type="number" id="editQuantity" placeholder="Quantity" required>
+            <button onclick="updateProduct()">Update Product</button>
+            <button onclick="hideEditForm()">Cancel</button>
+        </div>
+
+        <!-- Product List -->
+        <div>
+            <h3>Product List</h3>
+            <div id="loading" class="loading">Loading products...</div>
+            <table id="productsTable">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Description</th>
+                        <th>Price</th>
+                        <th>Quantity</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Products will be populated here -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        let products = [];
+
+        // Fetch and display products
+        async function loadProducts() {
+            document.getElementById('loading').style.display = 'block';
+            try {
+                const res = await fetch('http://localhost:8000/');
+                products = await res.json();
+                
+                const tbody = document.querySelector('#productsTable tbody');
+                tbody.innerHTML = '';
+                
+                products.forEach(product => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td>${product.id}</td>
+                        <td>${product.product_name}</td>
+                        <td>${product.description}</td>
+                        <td>$${product.price.toFixed(2)}</td>
+                        <td>${product.quantity}</td>
+                        <td class="actions">
+                            <button onclick="editProduct(${product.id})">Edit</button>
+                            <button onclick="deleteProduct(${product.id})">Delete</button>
+                        </td>
+                    `;
+                    tbody.appendChild(row);
+                });
+                document.getElementById('loading').style.display = 'none';
+            } catch (err) {
+                console.error(err);
+                document.getElementById('loading').textContent = 'Error loading products';
+                document.getElementById('loading').className = 'error';
+            }
+        }
+
+        // Add product
+        document.getElementById('addForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const product = {
+                product_name: document.getElementById('addName').value,
+                description: document.getElementById('addDescription').value,
+                price: parseFloat(document.getElementById('addPrice').value),
+                quantity: parseInt(document.getElementById('addQuantity').value)
+            };
+
+            try {
+                const res = await fetch('http://localhost:8000/products', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(product)
+                });
+
+                if (res.ok) {
+                    document.getElementById('addForm').reset();
+                    loadProducts();
+                    showMessage('Product added successfully!', 'success');
+                }
+            } catch (err) {
+                showMessage('Error adding product', 'error');
+            }
+        });
+
+        // Edit product
+        function editProduct(id) {
+            const product = products.find(p => p.id === id);
+            if (!product) return;
+
+            document.getElementById('editId').value = product.id;
+            document.getElementById('editName').value = product.product_name;
+            document.getElementById('editDescription').value = product.description;
+            document.getElementById('editPrice').value = product.price;
+            document.getElementById('editQuantity').value = product.quantity;
+            document.getElementById('editForm').style.display = 'block';
+        }
+
+        // Update product
+        async function updateProduct() {
+            const id = document.getElementById('editId').value;
+            const product = {
+                id: parseInt(id),
+                product_name: document.getElementById('editName').value,
+                description: document.getElementById('editDescription').value,
+                price: parseFloat(document.getElementById('editPrice').value),
+                quantity: parseInt(document.getElementById('editQuantity').value)
+            };
+
+            try {
+                const res = await fetch(`http://localhost:8000/products/${id}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(product)
+                });
+
+                if (res.ok) {
+                    hideEditForm();
+                    loadProducts();
+                    showMessage('Product updated successfully!', 'success');
+                }
+            } catch (err) {
+                showMessage('Error updating product', 'error');
+            }
+        }
+
+        // Hide edit form
+        function hideEditForm() {
+            document.getElementById('editForm').style.display = 'none';
+        }
+
+        // Delete product
+        async function deleteProduct(id) {
+            if (!confirm('Are you sure you want to delete this product?')) return;
+
+            try {
+                const res = await fetch(`http://localhost:8000/products/${id}`, {
+                    method: 'DELETE'
+                });
+
+                if (res.ok) {
+                    loadProducts();
+                    showMessage('Product deleted successfully!', 'success');
+                }
+            } catch (err) {
+                showMessage('Error deleting product', 'error');
+            }
+        }
+
+        // Show message
+        function showMessage(message, type) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${type}`;
+            messageDiv.textContent = message;
+            document.body.appendChild(messageDiv);
+            
+            setTimeout(() => {
+                messageDiv.remove();
+            }, 3000);
+        }
+
+        // Initial load
+        loadProducts();
+    </script>
+</body>
+</html>
